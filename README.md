@@ -1,14 +1,15 @@
-# Wheather-Forcast
+# Weatherly
 
-A responsive weather app for Indore and other cities. It shows current conditions and a seven-day forecast.
+A responsive weather dashboard for Indore and other locations. It shows current conditions and a seven-day forecast.
 
 ## Features
 
-- Search for a city and view its weather.
-- Save cities in the browser and switch between them with chips.
-- Toggle temperatures between Celsius and Fahrenheit.
-- Weather data is provided by the [Open-Meteo API](https://open-meteo.com/).
+- Search cities and state names. Himachal Pradesh uses Shimla, and Uttar Pradesh uses Lucknow as representative locations.
+- Save locations in the browser and switch between them with saved-city chips.
+- Toggle Celsius and Fahrenheit, switch between light and dark themes, and see the page background reflect current conditions.
+- Select a forecast day for rain chance, wind speed, UV index, and high/low details.
+- Load live weather from Open-Meteo. Sample data is shown if a live request is unavailable.
 
 ## Run
 
-Open `index.html` in a browser. An internet connection is needed for live weather and city search.
+Open `index.html` in a browser with an internet connection for city search and live weather. There is no custom backend; saved cities and theme preference use browser `localStorage`.
