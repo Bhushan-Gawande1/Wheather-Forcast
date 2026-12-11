@@ -29,7 +29,7 @@
         <form class="search" id="city-search" role="search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
           <label class="visually-hidden" for="location">Search for a city</label>
-          <input id="location" type="text" aria-label="Search for a city" placeholder="Search for a city…" value="Indore, India" autocomplete="off">
+          <input id="location" type="text" aria-label="Search for a city" placeholder="Search for a city…" value="Indore, India" autocomplete="off" enterkeyhint="search">
           <button type="submit">Search <span aria-hidden="true">→</span></button>
         </form>
         <button class="location-button" id="use-location" type="button">
@@ -46,6 +46,13 @@
 
     <section class="weather-layout" aria-label="Local weather">
       <article class="current-card" id="current-weather-card" aria-live="polite"></article>
+      <section class="forecast-panel hourly-panel" aria-labelledby="hourly-title">
+        <div class="section-heading">
+          <div><p class="card-kicker">TODAY, HOUR BY HOUR</p><h2 id="hourly-title">Hourly temperature</h2></div>
+          <span class="week-label">NEXT HOURS</span>
+        </div>
+        <ol class="hourly-chart" id="hourly-chart" aria-label="Hourly temperatures for today"></ol>
+      </section>
       <section class="forecast-panel" aria-labelledby="forecast-title">
         <div class="section-heading">
           <div><p class="card-kicker">PLAN AHEAD</p><h2 id="forecast-title">7-day forecast</h2></div>
