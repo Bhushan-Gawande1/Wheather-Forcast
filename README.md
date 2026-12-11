@@ -9,6 +9,7 @@ Weatherly is a responsive, browser-based weather dashboard. It starts with a for
 - Search for cities and Indian state names. Himachal Pradesh is represented by Shimla, and Uttar Pradesh by Lucknow.
 - Use browser geolocation to load weather for your current coordinates. The browser may ask you to grant location permission.
 - Save and switch between locations using saved-city buttons.
+- Remove a city from favorites from its weather card. Favorite cities persist in browser local storage and can be opened with one click.
 - Switch between Celsius and Fahrenheit and light and dark themes. Theme and saved-city preferences are stored in browser local storage.
 - Adjust the page's appearance to reflect sunny, cloudy, or rainy weather.
 - Display sample conditions if live weather cannot be loaded.
@@ -40,6 +41,12 @@ Added city and state search, live weather loading, saved locations, temperature 
 ## Run locally
 
 Open `index.html` in a browser with an internet connection. City search and live forecasts need access to Open-Meteo. Device location generally requires a secure context, such as `localhost` or HTTPS, and browser permission. If a live request fails, the dashboard displays its built-in sample conditions.
+
+## Deploy to GitHub Pages
+
+The `Deploy Weatherly to GitHub Pages` workflow publishes the static app after each push to `master`. In the repository's **Settings → Pages**, set **Source** to **GitHub Actions**. Once the workflow completes, GitHub lists the live site URL in the Pages settings and in the deployment workflow run.
+
+The workflow deploys only `index.html`, `style.css`, and `script.js`. Saved cities and theme choices belong to each visitor's browser and are not shared between users.
 
 ## Project files
 

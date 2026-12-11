@@ -191,7 +191,7 @@ function renderCurrent(data) {
         <p class="card-kicker">CURRENT WEATHER</p>
         <div class="city-heading">
           <h2><span>${htmlEscape(name)}</span><span class="country">${country.length ? `, ${htmlEscape(country.join(', '))}` : ''}</span></h2>
-          <button class="save-city-button${saved ? ' is-saved' : ''}" id="save-city" type="button">${saved ? '✓ Saved' : '+ Save city'}</button>
+          <button class="save-city-button${saved ? ' is-saved' : ''}" id="save-city" type="button" aria-pressed="${saved}" aria-label="${saved ? `Remove ${htmlEscape(data.city.name)} from favorites` : `Save ${htmlEscape(data.city.name)} to favorites`}">${saved ? '✓ Saved' : '+ Save city'}</button>
         </div>
         <p class="current-time">${htmlEscape(data.localTime)} <span>·</span> Local time</p>
       </div>
@@ -274,16 +274,29 @@ function renderDashboard(data) {
 
 function renderSavedCities() {
   const container = $('#saved-cities');
+  const favorites = $('#favorites');
   container.replaceChildren();
+  favorites.hidden = savedCities.length === 0;
 
   savedCities.forEach(city => {
     const chip = document.createElement('button');
     chip.type = 'button';
     chip.className = `city-chip${city.name === activeCity.name ? ' is-active' : ''}`;
+    chip.setAttribute('aria-pressed', String(city.name === activeCity.name));
     chip.textContent = city.name;
     chip.addEventListener('click', () => loadWeather(city));
     container.append(chip);
   });
+}
+
+function persistSavedCities() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(savedCities));
+    return true;
+  } catch {
+    statusMessage.textContent = 'Favorites are available for this session, but could not be saved on this device.';
+    return false;
+  }
 }
 
 async function loadWeather(city, requestId = ++latestRequestId, locationNote = '') {
@@ -314,15 +327,15 @@ async function loadWeather(city, requestId = ++latestRequestId, locationNote = '
 }
 
 $('#current-weather-card').addEventListener('click', event => {
-  if (!event.target.closest('#save-city')) return;
-  if (!savedCities.some(city => city.name === activeCity.name)) {
+  const saveButton = event.target.closest('#save-city');
+  if (!saveButton) return;
+  const isSaved = savedCities.some(city => city.name.toLocaleLowerCase() === activeCity.name.toLocaleLowerCase());
+  if (isSaved) {
+    savedCities = savedCities.filter(city => city.name.toLocaleLowerCase() !== activeCity.name.toLocaleLowerCase());
+  } else {
     savedCities.push(activeCity);
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(savedCities));
-    } catch {
-      statusMessage.textContent = 'City saved for this session only.';
-    }
   }
+  persistSavedCities();
   renderCurrent(weatherData);
   renderSavedCities();
 });
