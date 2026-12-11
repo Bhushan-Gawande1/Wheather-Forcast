@@ -25,12 +25,18 @@
       <p class="eyebrow"><span id="today-label">YOUR LOCAL FORECAST</span><span class="eyebrow-line"></span> WEATHER, AT A GLANCE</p>
       <h1 id="page-title">A little sunshine<br>for your day.</h1>
       <p class="intro-copy">Know what’s coming, wherever you’re headed.</p>
-      <form class="search" id="city-search" role="search">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
-        <label class="visually-hidden" for="location">Search for a city</label>
-        <input id="location" type="text" aria-label="Search for a city" placeholder="Search for a city…" value="Indore, India" autocomplete="off">
-        <button type="submit">Search <span aria-hidden="true">→</span></button>
-      </form>
+      <div class="search-row">
+        <form class="search" id="city-search" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m16 16 4 4"></path></svg>
+          <label class="visually-hidden" for="location">Search for a city</label>
+          <input id="location" type="text" aria-label="Search for a city" placeholder="Search for a city…" value="Indore, India" autocomplete="off">
+          <button type="submit">Search <span aria-hidden="true">→</span></button>
+        </form>
+        <button class="location-button" id="use-location" type="button">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"></circle><path d="M19 12a7 7 0 1 1-7-7 7 7 0 0 1 7 7Z"></path><path d="M12 2v3m0 14v3m10-10h-3M5 12H2"></path></svg>
+          <span>Use my location</span>
+        </button>
+      </div>
       <div class="saved-cities" id="saved-cities" aria-label="Saved cities"></div>
       <p class="status-message" id="status-message" aria-live="polite"></p>
     </section>

@@ -107,14 +107,14 @@ function describeWeather(code) {
   return { label: 'Partly cloudy', icon: 'partly' };
 }
 
-function getWeatherEmoji(condition) {
-  const normalizedCondition = condition.trim().toLowerCase();
-  if (normalizedCondition.includes('thunder')) return '⛈️';
-  if (normalizedCondition.includes('rain')) return '🌧️';
-  if (normalizedCondition.includes('snow')) return '❄️';
-  if (normalizedCondition.includes('partly')) return '⛅';
-  if (normalizedCondition.includes('cloud') || normalizedCondition.includes('overcast') || normalizedCondition.includes('fog')) return '☁️';
-  if (normalizedCondition.includes('sun') || normalizedCondition.includes('clear')) return '☀️';
+function getWeatherEmoji(weatherCode) {
+  if (weatherCode === 0) return '☀️';
+  if ([1, 2].includes(weatherCode)) return '⛅';
+  if ([3, 45, 48].includes(weatherCode)) return '☁️';
+  if ([51, 53, 55, 56, 57].includes(weatherCode)) return '🌦️';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(weatherCode)) return '🌧️';
+  if ([71, 73, 75, 77, 85, 86].includes(weatherCode)) return '❄️';
+  if ([95, 96, 99].includes(weatherCode)) return '⛈️';
   return '🌤️';
 }
 
@@ -123,6 +123,57 @@ function uvDescription(index) {
   if (index <= 5) return 'Moderate';
   if (index <= 7) return 'High';
   return 'Very high';
+}
+
+async function getCoordinates(city) {
+  const params = new URLSearchParams({ name: city, count: '1', language: 'en', format: 'json' });
+  const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?${params}`);
+  if (!response.ok) throw new Error(`City lookup failed (${response.status})`);
+  return response.json();
+}
+
+async function getWeather(lat, lon) {
+  const params = new URLSearchParams({
+    latitude: lat,
+    longitude: lon,
+    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
+    daily: 'weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_probability_max,wind_speed_10m_max',
+    forecast_days: '7',
+    timezone: 'auto'
+  });
+  const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
+  if (!response.ok) throw new Error(`Weather request failed (${response.status})`);
+  return response.json();
+}
+
+function normalizeWeatherResponse(city, apiWeather) {
+  const current = apiWeather.current;
+  const localDate = new Date(Date.parse(`${current.time}:00Z`) - apiWeather.utc_offset_seconds * 1000);
+
+  return {
+    city,
+    todayLabel: new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(localDate).toUpperCase(),
+    localTime: new Intl.DateTimeFormat(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: apiWeather.timezone }).format(localDate),
+    current: {
+      temperatureC: current.temperature_2m,
+      feelsLikeC: current.apparent_temperature,
+      weatherCode: current.weather_code,
+      windKph: current.wind_speed_10m,
+      humidity: current.relative_humidity_2m,
+      highC: apiWeather.daily.temperature_2m_max[0],
+      lowC: apiWeather.daily.temperature_2m_min[0],
+      uvIndex: Math.round(apiWeather.daily.uv_index_max[0])
+    },
+    daily: apiWeather.daily.time.map((date, index) => ({
+      date,
+      weatherCode: apiWeather.daily.weather_code[index],
+      highC: apiWeather.daily.temperature_2m_max[index],
+      lowC: apiWeather.daily.temperature_2m_min[index],
+      rainChance: apiWeather.daily.precipitation_probability_max[index] ?? 0,
+      windKph: apiWeather.daily.wind_speed_10m_max[index],
+      uvIndex: Math.round(apiWeather.daily.uv_index_max[index])
+    }))
+  };
 }
 
 function renderCurrent(data) {
@@ -183,7 +234,7 @@ function renderForecast(days) {
     card.innerHTML = `
       <div class="forecast-day">${day}</div>
       <div class="forecast-date">${dateLabel}</div>
-      <div class="forecast-icon ${condition.icon}" aria-hidden="true">${getWeatherEmoji(condition.label)}</div>
+      <div class="forecast-icon ${condition.icon}" aria-hidden="true">${getWeatherEmoji(dayData.weatherCode)}</div>
       <div class="forecast-label">${condition.label}</div>
       <div class="forecast-temps"><strong>${temperatureValue(dayData.highC)}°</strong><span>${temperatureValue(dayData.lowC)}°</span></div>`;
     card.addEventListener('click', () => {
@@ -203,7 +254,7 @@ function renderForecastDetail(dayData, day, dateLabel, condition) {
   const detailPanel = $('#forecast-detail');
   detailPanel.innerHTML = `
     <div class="forecast-detail-heading">
-      <span class="forecast-detail-icon ${condition.icon}" aria-hidden="true">${getWeatherEmoji(condition.label)}</span>
+      <span class="forecast-detail-icon ${condition.icon}" aria-hidden="true">${getWeatherEmoji(dayData.weatherCode)}</span>
       <div><p class="card-kicker">${day}, ${dateLabel}</p><h3>${condition.label}</h3></div>
     </div>
     <div class="forecast-detail-stats">
@@ -236,46 +287,11 @@ function renderSavedCities() {
 }
 
 async function loadWeather(city, requestId = ++latestRequestId, locationNote = '') {
-  statusMessage.textContent = 'Loading forecast…';
-  const params = new URLSearchParams({
-    latitude: city.latitude,
-    longitude: city.longitude,
-    current: 'temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m',
-    daily: 'weather_code,temperature_2m_max,temperature_2m_min,uv_index_max,precipitation_probability_max,wind_speed_10m_max',
-    forecast_days: '7',
-    timezone: 'auto'
-  });
+  statusMessage.textContent = 'Loading...';
 
   try {
-    const response = await fetch(`https://api.open-meteo.com/v1/forecast?${params}`);
-    if (!response.ok) throw new Error('Forecast request failed');
-    const result = await response.json();
-    const current = result.current;
-    const localDate = new Date(Date.parse(`${current.time}:00Z`) - result.utc_offset_seconds * 1000);
-    const data = {
-      city,
-      todayLabel: new Intl.DateTimeFormat(undefined, { weekday: 'long', month: 'long', day: 'numeric' }).format(localDate).toUpperCase(),
-      localTime: new Intl.DateTimeFormat(undefined, { weekday: 'long', hour: 'numeric', minute: '2-digit', timeZone: result.timezone }).format(localDate),
-      current: {
-        temperatureC: current.temperature_2m,
-        feelsLikeC: current.apparent_temperature,
-        weatherCode: current.weather_code,
-        windKph: current.wind_speed_10m,
-        humidity: current.relative_humidity_2m,
-        highC: result.daily.temperature_2m_max[0],
-        lowC: result.daily.temperature_2m_min[0],
-        uvIndex: Math.round(result.daily.uv_index_max[0])
-      },
-      daily: result.daily.time.map((date, index) => ({
-        date,
-        weatherCode: result.daily.weather_code[index],
-        highC: result.daily.temperature_2m_max[index],
-        lowC: result.daily.temperature_2m_min[index],
-        rainChance: result.daily.precipitation_probability_max[index] ?? 0,
-        windKph: result.daily.wind_speed_10m_max[index],
-        uvIndex: Math.round(result.daily.uv_index_max[index])
-      }))
-    };
+    const apiWeather = await getWeather(city.latitude, city.longitude);
+    const data = normalizeWeatherResponse(city, apiWeather);
 
     if (requestId !== latestRequestId) return false;
     activeCity = city;
@@ -321,7 +337,7 @@ $('#city-search').addEventListener('submit', async event => {
     return;
   }
 
-  statusMessage.textContent = 'Looking up city…';
+  statusMessage.textContent = 'Loading...';
   const cityHeading = $('#current-weather-card .city-heading h2');
   const saveButton = $('#current-weather-card #save-city');
   if (cityHeading) cityHeading.textContent = query;
@@ -335,13 +351,11 @@ $('#city-search').addEventListener('submit', async event => {
   }
 
   try {
-    const response = await fetch(`https://geocoding-api.open-meteo.com/v1/search?name=${encodeURIComponent(query)}&count=1&language=en&format=json`);
-    if (!response.ok) throw new Error('City lookup failed');
+    const coordinates = await getCoordinates(query);
     if (requestId !== latestRequestId) return;
-    const result = (await response.json()).results?.[0];
-    if (requestId !== latestRequestId) return;
+    const result = coordinates.results?.[0];
     if (!result) {
-      statusMessage.textContent = 'No city found. Try another search.';
+      statusMessage.textContent = 'City not found';
       return;
     }
     await loadWeather({
@@ -354,6 +368,34 @@ $('#city-search').addEventListener('submit', async event => {
       statusMessage.textContent = 'City search could not connect. Check your internet connection and try again.';
     }
   }
+});
+
+$('#use-location').addEventListener('click', () => {
+  if (!navigator.geolocation) {
+    statusMessage.textContent = 'Your browser does not support location access.';
+    return;
+  }
+
+  const requestId = ++latestRequestId;
+  statusMessage.textContent = 'Loading...';
+  navigator.geolocation.getCurrentPosition(
+    position => {
+      if (requestId !== latestRequestId) return;
+      const { latitude, longitude } = position.coords;
+      loadWeather({ name: 'My location', latitude, longitude }, requestId);
+    },
+    error => {
+      if (requestId !== latestRequestId) return;
+      if (error.code === 1) {
+        statusMessage.textContent = 'Location permission was denied. Allow location access and try again.';
+      } else if (error.code === 3) {
+        statusMessage.textContent = 'Location request timed out. Please try again.';
+      } else {
+        statusMessage.textContent = 'Your location is unavailable. Check your device location settings and try again.';
+      }
+    },
+    { enableHighAccuracy: false, timeout: 10000, maximumAge: 300000 }
+  );
 });
 
 $('#unit-toggle').addEventListener('click', () => {
